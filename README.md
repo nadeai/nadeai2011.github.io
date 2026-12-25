@@ -1,1 +1,1 @@
-# Passive_Income_Planner
+# Passive
