@@ -26,6 +26,9 @@
   .mute { font-size:13px; opacity:.7; } .err { color:#c62828; font-size:14px; margin-top:10px; }
   .spin { width:28px; height:28px; border:3px solid #9ad0ad; border-top-color:transparent; border-radius:50%; animation:s 1s linear infinite; margin:30px auto 10px; }
   @keyframes s { to { transform:rotate(360deg); } }
+  body.running { background:#1f3b2d; overflow:hidden; }
+  body.running header, body.running #app { display:none; }
+  #dash { position:fixed; left:0; right:0; bottom:0; top:env(safe-area-inset-top); width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; background:#f4f6f3; }
 </style>
 </head>
 <body>
@@ -45,12 +48,18 @@
 
   function login(msg) {
     var api = localStorage.getItem('pip_api') || '';
-    app.innerHTML = '<div class="box"><b>Welcome</b><p class="mute">Type the code you were given. It is saved on this phone, so you only do this once.</p>' +
-      (okApi(api) ? '' : '<label>App address (from your family link)</label><input id="api" placeholder="https://script.google.com/macros/s/…/exec">') +
+    app.innerHTML = '<div class="box"><b>Welcome</b><p class="mute">Type the code you were given, or paste your owner link. It is saved on this phone, so you only do this once.</p>' +
+      (okApi(api) ? '' : '<label>App address (not needed if you paste a link) (from your family link)</label><input id="api" placeholder="https://script.google.com/macros/s/…/exec">') +
       '<label>Code</label><input id="key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false">' +
       '<button id="go">Open</button>' + (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
       '<p class="mute" style="margin-top:14px">For personal research only. Not investment advice.</p></div>';
     document.getElementById('go').onclick = function () {
+      var k0 = document.getElementById('key').value.trim();
+      if (/key=/.test(k0)) {             // a whole owner or family link was pasted
+        var q = new URLSearchParams(k0.split('#')[1] || '');
+        if (okApi(q.get('api'))) localStorage.setItem('pip_api', q.get('api'));
+        if (q.get('key')) { localStorage.setItem('pip_key', q.get('key')); load(); return; }
+      }
       var a = document.getElementById('api');
       if (a) { if (!okApi(a.value.trim())) { login('That app address doesn\u2019t look right. Ask for the family link again.'); return; } localStorage.setItem('pip_api', a.value.trim()); }
       var k = document.getElementById('key').value.trim();
@@ -68,7 +77,14 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.ok) { localStorage.removeItem('pip_key'); login(res.error); return; }
-        document.open(); document.write(res.result); document.close();
+        // The dashboard runs in a frame so this page, with its icon and app name, stays in charge of the home screen.
+        var f = document.getElementById('dash');
+        if (!f) { f = document.createElement('iframe'); f.id = 'dash'; f.title = 'Passive Income Planner'; f.setAttribute('allow', 'clipboard-write'); document.body.appendChild(f); }
+        f.onload = function () {
+          if (!localStorage.getItem('pip_key')) { f.remove(); document.body.classList.remove('running'); login('Please sign in again.'); }
+        };
+        f.srcdoc = res.result;
+        document.body.classList.add('running');
       })
       .catch(function () {
         app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to deploy the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
