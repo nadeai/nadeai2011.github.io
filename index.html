@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Passive Income">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Passive Income Planner</title>
+<style>
+  body { margin:0; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#f4f6f3; color:#1c2420; }
+  @media (prefers-color-scheme: dark) { body { background:#0f1411; color:#e4ebe6; } .box { background:#1a221d !important; } input { background:#0f1411; color:#e4ebe6; border-color:#2c3831 !important; } }
+  header { background:#1f3b2d; color:#fff; padding:calc(16px + env(safe-area-inset-top)) 16px 16px; font-size:18px; font-weight:600; }
+  .box { background:#fff; border-radius:12px; padding:16px; margin:16px; max-width:420px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  @media (min-width:460px) { .box { margin:16px auto; } }
+  label { display:block; font-size:13px; opacity:.7; margin:10px 0 4px; }
+  input { width:100%; box-sizing:border-box; padding:11px; font:inherit; border:1px solid #d5ddd7; border-radius:8px; }
+  button { width:100%; margin-top:14px; padding:12px; font:inherit; border:0; border-radius:8px; background:#2e5c43; color:#fff; }
+  .mute { font-size:13px; opacity:.7; } .err { color:#c62828; font-size:14px; margin-top:10px; }
+  .spin { width:28px; height:28px; border:3px solid #9ad0ad; border-top-color:transparent; border-radius:50%; animation:s 1s linear infinite; margin:30px auto 10px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>Passive Income Planner</header>
+<div id="app"><div class="spin"></div><p class="mute" style="text-align:center">Loading…</p></div>
+<script>
+(function () {
+  // A link like  https://site/#api=<Google /exec link>&key=<code>  saves the details on this device, then hides them.
+  var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (h.get('api')) localStorage.setItem('pip_api', h.get('api'));
+  if (h.get('key')) localStorage.setItem('pip_key', h.get('key'));
+  if (location.hash) history.replaceState(null, '', location.pathname);
+
+  var app = document.getElementById('app');
+  function okApi(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u || ''); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function login(msg) {
+    var api = localStorage.getItem('pip_api') || '';
+    app.innerHTML = '<div class="box"><b>Welcome</b><p class="mute">Type the code you were given. It is saved on this phone, so you only do this once.</p>' +
+      (okApi(api) ? '' : '<label>App address (from your family link)</label><input id="api" placeholder="https://script.google.com/macros/s/…/exec">') +
+      '<label>Code</label><input id="key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false">' +
+      '<button id="go">Open</button>' + (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
+      '<p class="mute" style="margin-top:14px">For personal research only. Not investment advice.</p></div>';
+    document.getElementById('go').onclick = function () {
+      var a = document.getElementById('api');
+      if (a) { if (!okApi(a.value.trim())) { login('That app address doesn\u2019t look right. Ask for the family link again.'); return; } localStorage.setItem('pip_api', a.value.trim()); }
+      var k = document.getElementById('key').value.trim();
+      if (!k) return;
+      localStorage.setItem('pip_key', k);
+      load();
+    };
+  }
+
+  function load() {
+    var api = localStorage.getItem('pip_api'), key = localStorage.getItem('pip_key');
+    if (!okApi(api) || !key) { login(); return; }
+    app.innerHTML = '<div class="spin"></div><p class="mute" style="text-align:center">Loading…</p>';
+    fetch(api, { method: 'POST', body: JSON.stringify({ key: key, fn: '__page' }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) { localStorage.removeItem('pip_key'); login(res.error); return; }
+        document.open(); document.write(res.result); document.close();
+      })
+      .catch(function () {
+        app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to deploy the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
+        document.getElementById('again').onclick = load;
+      });
+  }
+  load();
+})();
+</script>
+</body>
+</html>
