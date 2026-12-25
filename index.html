@@ -8,9 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Passive Income">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="manifest" href="manifest.webmanifest?v=27">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=27">
+<link rel="icon" type="image/png" href="favicon.png?v=27">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Passive Income Planner</title>
@@ -40,7 +40,7 @@
   var h = new URLSearchParams(location.hash.replace(/^#/, ''));
   if (h.get('api')) localStorage.setItem('pip_api', h.get('api'));
   if (h.get('key')) localStorage.setItem('pip_key', h.get('key'));
-  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
   var app = document.getElementById('app');
   function okApi(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u || ''); }
@@ -87,7 +87,7 @@
         document.body.classList.add('running');
       })
       .catch(function () {
-        app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to deploy the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
+        app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to publish the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
         document.getElementById('again').onclick = load;
       });
   }
