@@ -69,27 +69,50 @@
     };
   }
 
+  // The dashboard runs in a frame so this page, with its icon and app name, stays in charge of the home screen.
+  function show(html) {
+    var f = document.getElementById('dash');
+    if (!f) { f = document.createElement('iframe'); f.id = 'dash'; f.title = 'Passive Income Planner'; f.setAttribute('allow', 'clipboard-write'); document.body.appendChild(f); }
+    f.onload = function () {
+      if (!localStorage.getItem('pip_key')) { f.remove(); document.body.classList.remove('running'); login('Please sign in again.'); }
+    };
+    f.srcdoc = html;
+    document.body.classList.add('running');
+  }
+  function keepPage(res) {
+    try { localStorage.setItem('pip_page', res.result); localStorage.setItem('pip_page_ver', res.version || ''); }
+    catch (e) { /* phone storage full: it just downloads next time */ }
+  }
+  function offline() {
+    app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to publish the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
+    document.getElementById('again').onclick = load;
+  }
+
   function load() {
     var api = localStorage.getItem('pip_api'), key = localStorage.getItem('pip_key');
     if (!okApi(api) || !key) { login(); return; }
-    app.innerHTML = '<div class="spin"></div><p class="mute" style="text-align:center">Loading…</p>';
-    fetch(api, { method: 'POST', body: JSON.stringify({ key: key, fn: '__page' }) })
+    var saved = null, savedVer = '';
+    try { saved = localStorage.getItem('pip_page'); savedVer = localStorage.getItem('pip_page_ver') || ''; } catch (e) {}
+    var opened = Date.now();
+    if (saved) show(saved);              // open straight away with the page kept on this phone
+    else app.innerHTML = '<div class="spin"></div><p class="mute" style="text-align:center">Loading\u2026</p>';
+    // Ask Google whether the app has a new version (it only sends the page again if so)
+    fetch(api, { method: 'POST', body: JSON.stringify({ key: key, fn: '__page', have: saved ? savedVer : '' }) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        if (!res.ok) { localStorage.removeItem('pip_key'); login(res.error); return; }
-        // The dashboard runs in a frame so this page, with its icon and app name, stays in charge of the home screen.
-        var f = document.getElementById('dash');
-        if (!f) { f = document.createElement('iframe'); f.id = 'dash'; f.title = 'Passive Income Planner'; f.setAttribute('allow', 'clipboard-write'); document.body.appendChild(f); }
-        f.onload = function () {
-          if (!localStorage.getItem('pip_key')) { f.remove(); document.body.classList.remove('running'); login('Please sign in again.'); }
-        };
-        f.srcdoc = res.result;
-        document.body.classList.add('running');
+        if (!res.ok) {
+          localStorage.removeItem('pip_key');
+          Object.keys(localStorage).forEach(function (k) { if (/^pip_dash_/.test(k)) localStorage.removeItem(k); });   // a code that stopped working: delete the saved copy too
+          var f = document.getElementById('dash'); if (f) f.remove();
+          document.body.classList.remove('running');
+          login(res.error); return;
+        }
+        if (res.same || !res.result) return;
+        keepPage(res);
+        // New version: switch now if the app only just opened, otherwise it's used next time.
+        if (!saved || Date.now() - opened < 6000) show(res.result);
       })
-      .catch(function () {
-        app.innerHTML = '<div class="box"><b>Couldn\u2019t connect</b><p class="mute">Check your internet connection. If it keeps happening, the owner may need to publish the Google script again with access set to \u201cAnyone\u201d.</p><button id="again">Try again</button></div>';
-        document.getElementById('again').onclick = load;
-      });
+      .catch(function () { if (!saved) offline(); });
   }
   load();
 })();
